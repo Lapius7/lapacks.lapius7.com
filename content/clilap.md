@@ -9,11 +9,11 @@
 </pre>
 </div>
 
-[![Stars](https://img.shields.io/github/stars/Lapius7/clilap?style=flat-square&color=yellow)](https://github.com/Lapius7/clilap/stargazers)
-[![Forks](https://img.shields.io/github/forks/Lapius7/clilap?style=flat-square&color=blue)](https://github.com/Lapius7/clilap/network/members)
-[![Issues](https://img.shields.io/github/issues/Lapius7/clilap?style=flat-square)](https://github.com/Lapius7/clilap/issues)
-[![Last Commit](https://img.shields.io/github/last-commit/Lapius7/clilap?style=flat-square)](https://github.com/Lapius7/clilap/commits)
-[![Repo Size](https://img.shields.io/github/repo-size/Lapius7/clilap?style=flat-square)](https://github.com/Lapius7/clilap)
+[![Stars](https://img.shields.io/github/stars/Lapius7/clilap.org?style=flat-square&color=yellow)](https://github.com/Lapius7/clilap.org/stargazers)
+[![Forks](https://img.shields.io/github/forks/Lapius7/clilap.org?style=flat-square&color=blue)](https://github.com/Lapius7/clilap.org/network/members)
+[![Issues](https://img.shields.io/github/issues/Lapius7/clilap.org?style=flat-square)](https://github.com/Lapius7/clilap.org/issues)
+[![Last Commit](https://img.shields.io/github/last-commit/Lapius7/clilap.org?style=flat-square)](https://github.com/Lapius7/clilap.org/commits)
+[![Repo Size](https://img.shields.io/github/repo-size/Lapius7/clilap.org?style=flat-square)](https://github.com/Lapius7/clilap.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10+-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Node.js](https://img.shields.io/badge/node.js-18+-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
