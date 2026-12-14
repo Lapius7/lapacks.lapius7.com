@@ -4,7 +4,7 @@
 
 ## 構成
 
-- `cli/` — 本体。ログイン(account.lapius7.comのSSOをブラウザ経由で利用)、ルームの一覧/作成/リネーム、REST API呼び出し全般を担当(Go標準ライブラリのみ、依存パッケージなし)
+- `cli/` — 本体。ログイン(id.lapius7.comのSSOをブラウザ経由で利用)、ルームの一覧/作成/リネーム、REST API呼び出し全般を担当(Go標準ライブラリのみ、依存パッケージなし)
 - `realtime/` — Realtime(オンライン一覧・対話チャット)専用の内部ヘルパー。Supabase RealtimeのWebSocket(Presence)プロトコルは公式Pythonパッケージ(`supabase`/`realtime`)に頼るため、この部分だけPythonで実装し、Go側からサブプロセスとして呼び出す
 
 ユーザーが直接使うのは`cli/`側のバイナリ(`sca`)だけで、Python側は`sca room who` / `sca room join`実行時に裏で自動的に呼ばれる。
@@ -35,7 +35,7 @@ Go が必要。Go の有無チェック・ビルド・インストール先と P
 ### 初期設定
 
 ```bash
-sca login         # ブラウザでaccount.lapius7.com(Lapount)にログインし、自動的にセッションを取得する
+sca login         # ブラウザでid.lapius7.com(Lapount)にログインし、自動的にセッションを取得する
 ```
 
 これだけで使い始められる。設定ファイルを書く必要はなく、Realtime機能(`sca room who`/`join`)に
@@ -53,12 +53,12 @@ WebSocketをすべて中継する)経由で通信する。ANON_KEYの付与は�
 `sca login`はローカルに一時HTTPサーバー(OSに選ばせたランダムなポート)を立て、まず
 `oauth-connect-token`関数(action=mint、sca-proxy経由なのでANON_KEY不要)を呼んで
 転送先(`http://127.0.0.1:<port>/callback`)に対応する使い捨てトークンを発行し、
-`https://account.lapius7.com/oauth/v2/authorize?token=<token>`をターミナルに表示する
+`https://id.lapius7.com/oauth/v2/authorize?token=<token>`をターミナルに表示する
 (有効期限も併記する。ブラウザは自動で開かず、ユーザー自身がクリックまたはコピーして
-開く)。account.lapius7.comのSSOハンドオフでログイン後、そのローカルサーバーにトークンが
+開く)。id.lapius7.comのSSOハンドオフでログイン後、そのローカルサーバーにトークンが
 自動的に返ってくる(`gh`/`aws`等のCLIと同じ方式)。こちらの`oauth-connect-token`呼び出し・
-`/oauth/v2/authorize`アクセスはsca-proxyを経由せずaccount.lapius7.com/supabase.lapius7.comに
-直接アクセスする(旧パス`/oauth/authorize`はaccount.lapius7.com側で302リダイレクトされる
+`/oauth/v2/authorize`アクセスはsca-proxyを経由せずid.lapius7.com/supabase.lapius7.comに
+直接アクセスする(旧パス`/oauth/authorize`はid.lapius7.com側で302リダイレクトされる
 ので引き続き動くが、新規のリンクは`/oauth/v2/authorize`で発行する)。
 `/oauth/v2/authorize`は一般的なOAuth認可エンドポイントの見た目に合わせた
 専用パスで、`chatapp.lapius7.com`・`post.lapius7.com`・`md.lapius7.com`
@@ -68,7 +68,7 @@ URLに直接出ず、5分で失効する使い捨てトークンの向こう側�
 ポートを固定(旧実装は`8765`固定)にしなかったのは、固定ポートだと第三者が事前に
 同じポートを乗っ取っておき、フィッシングリンクでログインの確認画面だけ踏ませて
 セッションを奪うことが理論上可能になるため(このCLIはOSSでポート番号も公開されている)。
-`account.lapius7.com`側は`127.0.0.1`の任意ポートへのハンドオフだけを特例で許可しており
+`id.lapius7.com`側は`127.0.0.1`の任意ポートへのハンドオフだけを特例で許可しており
 (`oauth-connect-token`関数・`sso-handoff`関数・`ssoRedirect.ts`)、他ドメインへの緩和は
 一切行っていない。
 
@@ -109,7 +109,7 @@ sca version                                         # バージョンを表示
 - 複数マシンにこのリポジトリをsyncthingで同期している場合、Python venvの場所が既定(`realtime/.venv`)と異なるなら`config.env`に`PYTHON_DIR=...`を追記する
 - プロキシ本体(`web/chatapp.lapius7.com/proxy/`、このリポジトリの外側でVPS上にpm2常駐、nginxが`/api/`パスをこれにproxy_pass)は`net/http/httputil.ReverseProxy`だけで実装したシンプルなリバースプロキシ。REST/Auth/Realtime WebSocketいずれもsupabase.lapius7.comへの単純な中継で、`apikey`ヘッダーを必ず上書きする以外は何もしない。**`apikey`のクエリパラメータ付与は`/realtime/v1/websocket`パスだけに限定すること**(PostgRESTは未知のクエリパラメータを列フィルタとして解釈するため、全パスに付与すると認証成功時にPGRST100エラーで壊れる。この不具合は無効なトークンでのテストでは表面化せず、実トークンで初めて発覚した)
 - `oauth-connect-token`関数(`web/supabase.lapius7.com/volumes/functions/oauth-connect-token/`)は`public.oauth_connect_tokens`テーブル(token/redirect_to/expires_at/used_at、RLS有効・ポリシー無しでservice_role以外アクセス不可)にmint/resolveする使い捨てトークンの発行所。redirect_toの妥当性チェックはmint時にここで行う(`sso-handoff`関数も独立して同じチェックをしており、多層防御になっている)。このSupabaseインスタンスは全Edge Functionに`VERIFY_JWT=true`がグローバル設定されている(関数ごとの個別設定は非対応)ため、呼び出し側は`apikey`とは別に`Authorization: Bearer <ANON_KEY以上の有効なJWT>`も必須。sca-proxyはAuthorizationヘッダーが無い場合だけANON_KEYを補うので、CLIはここでも何も送らなくてよい
-- `/oauth/v2/authorize?token=...`のtokenが不正・期限切れ・使用済みの場合、`account.lapius7.com`はトップページへの無言リダイレクトではなく理由付きのエラー画面(`InvalidTokenScreen`)を表示する
+- `/oauth/v2/authorize?token=...`のtokenが不正・期限切れ・使用済みの場合、`id.lapius7.com`はトップページへの無言リダイレクトではなく理由付きのエラー画面(`InvalidTokenScreen`)を表示する
 - 確認画面(`AccountConfirm`)では、resolveで得た`expires_at`を1秒ごとに再計算する`ExpiryCountdown`でトークンの残り有効期限をライブ表示する(resolve自体はその場で使い捨てにするため、この表示は「本来あとどれくらいで無効になる想定だったか」を示すだけで、期限が来ても以降のログイン継続自体はブロックされない)
 - Realtime機能のPython環境は`sca room who`/`join`実行時に自動セットアップされる(`ensurePythonReady`)。インストーラースクリプトもインストール直後に同じ処理を先回りして呼ぶので、通常はユーザーが手動でセットアップを意識する場面は無い(隠しコマンド`sca setup`で手動再実行も可能)。Python側は常にGitHubの`main`ブランチHEADから取得するが、以前は一度取得したら二度と更新しなかった(requirements.txtの有無しか見ていなかった)ため、`sca`本体だけタグ更新しても新しいPythonコードの変更(`/invite`追加等)が反映されない問題があった。ビルドに埋め込まれた`go install`のモジュールバージョン(`runtime/debug.ReadBuildInfo`)とキャッシュ側の記録を突き合わせ、ズレていたら再取得するようにしている
 - `chat.py`の`on_message`は、送られてきたメッセージの`sender_id`が自分のuser_idと一致するかどうかだけで「CLIが送信したものだから表示しない(二重表示防止)」と判定していたが、これだと同じアカウントでブラウザからも送った場合にそのメッセージまで握り潰されてしまうバグがあった。現在はこのCLIセッションが実際に送信した内容だけを内容ベースの送信済みキュー(`ChatSession._pending_own`)で管理し、それ以外は自分のuser_idと一致していても表示する
