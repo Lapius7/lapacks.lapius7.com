@@ -1,136 +1,237 @@
-# dela (deplapius) — deploy.lapius7.com 用トンネルCLI
+<div align="center">
 
-`try.cloudflare.com`の`cloudflared tunnel --url`相当を、自前のトンネルサーバー
-(`deploy.lapius7.com`、実体は[sish](https://github.com/antoniomika/sish))に対して行うCLI。
-ローカルのポートを実行するだけで `https://xxxx.deploy.lapius7.com` として即座に公開できる。
+<p align="center"><b>English</b> | <a href="README.ja.md">日本語</a></p>
+
+<h1 align="center">dela CLI</h1>
+
+<h3 align="center">Publish a local port as a temporary HTTPS URL.</h3>
+
+<p align="center">Run <code>dela 3000</code> and <code>localhost:3000</code> is reachable at <code>https://app-xxxxxxxxxx.try.lapius7.si</code>. No account and no SSH key are needed.</p>
+
+<p align="center">
+  <a href="https://github.com/Lapius7/dela-cli/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Lapius7/dela-cli?label=release&style=flat-square&color=e8833a&logo=github"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Lapius7/dela-cli?style=flat-square&color=97ca00"></a>
+  <a href="https://go.dev"><img alt="Go" src="https://img.shields.io/badge/Go-stdlib%20only-00add8?logo=go&logoColor=white&style=flat-square"></a>
+  <a href="https://github.com/Lapius7/dela-cli/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Lapius7/dela-cli?style=flat-square&color=e3b341&logo=github"></a>
+  <a href="https://github.com/Lapius7/dela-cli/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/Lapius7/dela-cli?style=flat-square&color=3b82f6"></a>
+</p>
+
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#requirements">Requirements</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#development">Development</a>
+</p>
+
+</div>
+
+---
+
+## Overview
+
+dela is a tunnel CLI similar to `cloudflared tunnel --url`. It publishes a local port through the tunnel server at `try.lapius7.si` (sish). It is a thin wrapper that runs the system `ssh` command as a subprocess and does not reimplement the SSH protocol.
+
+Full usage guide: <https://try.lapius7.si/use>
 
 ```
 dela 3000
 ```
 
 ```
-dela · deploy.lapius7.com
+dela · try.lapius7.si
 
-  ✓ トンネルを確立しました
+  ✓ Tunnel established
 
-    🔗  https://cc9z4sx0.deploy.lapius7.com
+    https://app-k3x9q2m7ab.try.lapius7.si
         → localhost:3000
 
-  Ctrl+C で終了 · 他のターミナルからは dela list / dela stop で確認・停止できます
+  Ctrl+C to quit · use dela list / dela stop from another terminal
 ```
 
-接続待ちの間はスピナーが回り、確立すると上のようなパネルが表示される(色付き。`NO_COLOR`環境変数か
-非TTY出力では自動的に無色になる)。サブドメインは毎回ランダムに割り当てられ(固定不可)、`Ctrl+C`で
-トンネルを閉じるとURLも即座に無効になる。サーバー側は検索エンジンにインデックスされないよう
-`noindex`ヘッダー・`robots.txt`を返す。
+The panel is colored. Output has no color when `NO_COLOR` is set or stdout is not a TTY. Pressing `Ctrl+C` closes the tunnel, and the URL stays invalid until the next start. The server returns a `noindex` header and `robots.txt` so search engines do not index it.
 
-## 前提
+## Requirements
 
-- システムに`ssh`コマンドがあること(Windows 10/11・macOS・Linuxに標準搭載)。
-- 接続には**事前に登録した公開鍵**が必要(オーナー専用。未登録の鍵からは接続を拒否される)。
-- サーバーのホスト鍵はバイナリに固定されており、ホスト鍵の確認プロンプトは出ない(鍵が一致しない場合は接続を拒否する)。
-  フィンガープリント:
+- `ssh` (8.4 or later) on your system. Windows 10/11, macOS, and Linux include it.
+- HTTP(S) is the default; `dela tcp <port>` publishes any TCP service (see [TCP forwarding](#tcp-forwarding)). The server limits concurrent connections and connection rate per IP, and closes a connection after 1 hour without traffic.
+- No account and no SSH key are needed (anyone can use the public tunnel). On the first run the server issues a subdomain, and dela saves it to `.delaconfig`. dela does not use your SSH keys, `~/.ssh/config`, or ssh-agent.
+- The server's host key is pinned in the binary, so there is no host-key prompt. If the key does not match, dela refuses to connect. Fingerprint:
   ```
   SHA256:TFfR22+f3m4Fpp/5u3svHfC95Srtq+OyhWqylM8ioGc
   ```
-- **公開するポートには、あらかじめローカルでWebサーバー等を起動しておくこと。** `dela`はあくまで
-  転送するだけなので、`localhost:3000`に何も応答するものが無いと`502 Bad Gateway`になる。
+- Start the local server before running dela. dela only forwards traffic, so a port with no listener returns `502 Bad Gateway`.
 
-## インストール
+## Install
 
-### npm(推奨)
+### pnpm (recommended)
+
+This package assumes pnpm. Installing with both npm and pnpm creates the same command twice, so use only `pnpm add -g`.
 
 ```bash
-npm i -g @lapius/dela-cli
+pnpm add -g @lapius/dela-cli
 ```
 
-Linux / macOS(x64・arm64)/ Windows(x64)のビルド済みバイナリが入る(Go 不要、Node.js 18 以降)。
-更新も同じコマンド(`npm i -g @lapius/dela-cli`)で行う。
+This installs a prebuilt binary for Linux, macOS (x64, arm64), or Windows (x64). Go is not required; Node.js 18 or later is. Run the same command to update.
 
-### インストーラースクリプト(Go でソースからビルド)
+### Installer scripts (build from source with Go)
 
-Goがインストールされている環境向け(sca-cliと同じ方式)。
+For machines with Go installed.
 
-#### macOS / Linux / Windows(Git Bash・WSL)
+macOS / Linux / Windows (Git Bash, WSL):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lapius7/dela-cli/main/install.sh | bash
 ```
 
-#### Windows(PowerShell)
+Windows (PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/lapius7/dela-cli/main/install.ps1 | iex
 ```
 
-#### Windows(コマンドプロンプト / cmd)
-
-cmdは`irm`/`iex`のようなワンライナー実行に対応していないため、一度ファイルとして保存してから実行する:
+Windows (cmd) cannot run a `irm`/`iex` one-liner, so save the file first and run it:
 
 ```bat
 curl -fsSL https://raw.githubusercontent.com/lapius7/dela-cli/main/install.bat -o install.bat && install.bat
 ```
 
-(PowerShellが使える環境では、上のPowerShell版の方が手順が短い)
+Each script runs `go install github.com/lapius7/dela-cli/cmd/dela@latest` with `GOPROXY=direct`. The binary goes to `$(go env GOPATH)/bin` (`%GOPATH%\bin` on Windows). If that directory is not on your PATH, the installer prints a warning. `GOPROXY=direct` is set because the official Go module proxy can cache the `@latest` result for a branch without tags, and an update would then return an old commit for a while. Run the same command again to update.
 
----
-
-どれも内部的に`go install github.com/lapius7/dela-cli/cmd/dela@latest`を`GOPROXY=direct`で実行し、
-`$(go env GOPATH)/bin`(Windowsは`%GOPATH%\bin`)に`dela`(Windowsは`dela.exe`)を配置する。
-このディレクトリにPATHが通っていない場合は、インストーラーが警告を表示するので指示に従うこと。
-`GOPROXY=direct`にしているのは、Goの公式モジュールプロキシがタグの無いブランチの`@latest`解決結果を
-キャッシュすることがあり、更新後もしばらく古いコミットが返ることがあるため(常にGitHubから直接取得させる)。
-
-インストーラーで入れた場合は、同じコマンドをもう一度実行すれば更新できる(`go install`は既存のバイナリを上書きする)。
-
-## 使い方
+## Usage
 
 ```
-dela <port>          例: dela 3000        (localhost:3000 を公開)
-dela <host:port>     例: dela 127.0.0.1:8080
-dela <port> -v       接続の生ログ(sishの内部メッセージ)も表示する
+dela <port>          e.g. dela 3000        (publishes localhost:3000)
+dela <host:port>     e.g. dela 127.0.0.1:8080
+dela <port> -v       also show the connection log
+dela tcp <port>      e.g. dela tcp 22      (publishes SSH/RDP/any TCP, see below)
 dela --help
 ```
 
-### 管理コマンド
+### Per-project URL
 
-このPCで起動中のトンネルは、`~/.dela/state/`にプロセスごとの記録として残るので、
-別のターミナルからも一覧・停止ができる(デーモンは無い。各`dela`プロセス自身が記録の作成・削除を行う)。
+The first `dela 3000` creates a `.delaconfig` file in the project folder (the git root, or the current directory if there is no repository). It holds the ID issued by the server (the `xxxxxxxxxx` part of `app-xxxxxxxxxx.try.lapius7.si`) and a token that proves ownership. The same project gets the same URL every time, and running from a subfolder uses the parent's `.delaconfig`.
 
 ```
-dela list             起動中のトンネル一覧(PID・URL・転送先・経過時間)
-dela stop <PID>       指定したPIDのトンネルを停止する
-dela stop --all       すべてのトンネルを停止する
-dela version          バージョンを表示する
+dela 3000                 → https://app-xxxxxxxxxx.try.lapius7.si
+dela 4000 --name api      → https://api-xxxxxxxxxx.try.lapius7.si   (another service in the same project)
+dela 3000 --config ~/.dela/projects/app.delaconfig   (path of .delaconfig; creates it if missing. DELA_CONFIG also works)
+dela info                 show this project's URL (--json adds the running services; the token is not printed)
+dela renew                issue a new subdomain (ID); the old URL stops working
+dela 3000 --temp          temporary mode (below)
 ```
 
-## トラブルシューティング
+**Temporary mode** `--temp` (`-t`): dela does not read or create `.delaconfig`, and publishes with a throwaway ID. The URL is discarded when dela exits, and the next run gets a different one. Use it to share a sample or to leave no config file in the project.
 
-- **`502 Bad Gateway`が出る**: トンネル自体は正常に繋がっている。指定したポートに実際のサーバーが
-  起動していないだけなので、まず`http://localhost:<port>/`がローカルで開けるか確認すること。
-- **`Permission denied` / 接続がすぐ切れる**: 手元に複数のSSH鍵(特に`id_rsa`)がある場合、
-  意図しない方の鍵が先に試されて拒否されると、そのまま接続ごと切断されることがある。
-  `~/.ssh/config`に以下を追記し、`deploy.lapius7.com`宛はed25519鍵だけを使うよう固定するとよい:
-  ```
-  Host deploy.lapius7.com
-      IdentityFile ~/.ssh/id_ed25519
-      IdentitiesOnly yes
-  ```
-- **`go install`しても変更が反映されない**: Goの公式モジュールプロキシのキャッシュが原因のことがある。
-  `$env:GOPROXY = "direct"`(PowerShell)や`GOPROXY=direct`(bash)を付けて`go install`し直すこと
-  (各インストーラーは既にこれを行っている)。
+- `.delaconfig` contains a secret token. In a git repository dela appends it to `.gitignore`. Do not share it or commit it.
+- The ID cannot be used by other people (the token authenticates it). If you delete `.delaconfig`, the next run issues a new ID, and the old ID is discarded after 90 days unused.
+- Two tunnels with the same name (`app`, `api`) cannot run at the same time, unless you start all of them with `--replica` ([Replicas](#replicas-load-balancing)).
+- To use the same URL on another PC, copy `.delaconfig` into that PC's project.
 
-## 構成
+### TCP forwarding
 
-`sish`を薄くラップしているだけで、SSHプロトコル自体は自前実装せずシステムの`ssh`コマンドを
-サブプロセスとして呼び出す(`cmd/dela/`)。色付け・スピナーもGo標準ライブラリのみの自前実装で、
-外部依存は無い(sca-cliと同じ方針)。
+```
+dela tcp 22                  → tcp://try.lapius7.si:2xxxx   (SSH)
+dela tcp 3389 --name rdp     (RDP; one name per service)
+```
 
-| ファイル | 役割 |
+`dela tcp <port>` (or `<host:port>`) forwards raw TCP with `ssh -R <public-port>:<target>`. dela asks the registry for a public port, and the same project ID and `--name` always get the same port, so the address survives reconnects and restarts. Connect with `ssh -p 2xxxx user@try.lapius7.si`. `.delaconfig`, `--temp`, `--config`, `--name`, auto reconnect, `--metrics-port`, `dela list` / `dela stop` work as for HTTP; `--auth` and `--inspect` are HTTP-only and are rejected. A project can hold up to 5 TCP names.
+
+> [!WARNING]
+> Anyone can reach a public TCP port. Protect the service itself (keys, passwords, firewall). The server side needs extra settings: see [docs/server.md](docs/server.md).
+
+### Replicas (load balancing)
+
+```
+dela 3000 --replica     # run this in two terminals (or on two PCs sharing the same .delaconfig)
+```
+
+By default dela refuses to start a second tunnel with the same project ID and name. With `--replica` on **every** process, they connect at the same time and the server (sish `--http-load-balancer` / `--tcp-load-balancer`) spreads requests across them. `--replica` only lifts dela's own check; the balancing itself is a server setting, and it cannot be used with `--temp` (each temporary run has its own ID). See [docs/server.md](docs/server.md).
+
+### Auto reconnect
+
+If the connection drops (a network blip, the PC sleeping), dela reconnects with the same URL, retrying with intervals from 1 to 30 seconds. Quit with `Ctrl+C`. Use `--no-reconnect` to turn it off.
+
+### Inspect requests (`--inspect` / `-i`)
+
+```
+dela 3000 --inspect
+```
+
+Each incoming request is printed on one line. Open `http://127.0.0.1:4040` (4041 and up if in use) to see headers and body (first 64 KB; JSON is formatted, gzip is decompressed). This is useful for debugging webhooks. Values of `Authorization`, `Cookie`, and `Set-Cookie` are recorded as `[redacted]`. The viewer listens only on `127.0.0.1` of this PC, and records stay in memory (latest 300, gone when dela exits). Change the port with `--inspect-port 5050`.
+
+### Password protection (`--auth`)
+
+```
+dela 3000 --auth demo:s3cret
+DELA_AUTH=demo:s3cret dela 3000      # environment variable (keeps it out of shell history)
+```
+
+The public URL asks for Basic authentication. The local `dela` checks it, so the password is not sent to the server, and a request that fails never reaches your local server. It works together with `--inspect`. The value is not saved to `.delaconfig`, so pass it on every start.
+
+### Metrics (`--metrics-port`)
+
+```
+dela 3000 --metrics-port 9100      # http://127.0.0.1:9100/metrics
+```
+
+Serves Prometheus text format on `127.0.0.1` only (never on other interfaces). It starts the local proxy, which counts requests: `dela_requests_total`, `dela_requests_by_status_total{code}`, `dela_request_duration_seconds` (histogram), plus `dela_tunnel_connected` (1/0) and `dela_reconnects_total` (re-connections after the first one). With `dela tcp`, only the connection metrics are meaningful.
+
+### Run as a service and update
+
+```
+dela service install 3000 --name api     # start at login, restart on exit
+dela service install tcp 22 --name ssh
+dela service status [tcp] [--name api]
+dela service uninstall [tcp] [--name api]
+dela update                              # update from GitHub Releases (--check only checks)
+```
+
+`install` takes the same arguments as running dela, and needs an existing `.delaconfig` (run dela once first) or `--config <path>`; the absolute path is written into the service so the working directory does not matter. Linux uses a systemd user unit (`~/.config/systemd/user/dela-<name>.service`; run `loginctl enable-linger $USER` to keep it after logout), macOS a LaunchAgent, and Windows a Task Scheduler task (`dela-<name>`, at logon). No administrator rights are needed. `--temp` is not allowed.
+
+`dela update` downloads the release archive for your OS and CPU and replaces the running binary only if its SHA-256 matches `checksums.txt` attached to the release (releases without it are refused). It protects against corrupted or truncated downloads, not against a compromised release. Installs from pnpm are not self-updated (use `pnpm add -g @lapius/dela-cli`), and a `go install` build always reports its built-in version, so the comparison is unreliable there.
+
+### Manage tunnels
+
+Running tunnels leave one record per process in `~/.dela/state/`, so another terminal can list and stop them. There is no daemon: each `dela` process creates and removes its own record.
+
+```
+dela list             running tunnels (PID, URL, target, elapsed). --json prints a JSON array (pid, url, name, target, dir, temp, started_at)
+dela stop <PID>       stop the tunnel with that PID
+dela stop --all       stop all tunnels
+dela version          show the version
+```
+
+## Troubleshooting
+
+- **`502 Bad Gateway`**: The tunnel itself is working. Nothing is listening on the port you gave. Check that `http://localhost:<port>/` opens locally.
+- **A change does not appear after `go install`**: The Go module proxy cache can be the cause. Run `go install` again with `GOPROXY=direct` (bash) or `$env:GOPROXY = "direct"` (PowerShell). The installers already do this.
+
+## Development
+
+The code lives in `cmd/dela/` and uses only the Go standard library, with no external dependencies.
+
+| File | Role |
 |---|---|
-| `main.go` | エントリポイント。ssh呼び出し・出力整形・シグナル処理 |
-| `style.go` | ANSI色付けヘルパー(`NO_COLOR`・非TTY自動判定) |
-| `spinner.go` | 接続待ち中のスピナー表示 |
-| `state.go` | `dela list`/`stop`用のローカル状態ファイル(`~/.dela/state/`)管理 |
-| `commands.go` | `list`/`stop`/`version`コマンドの実装 |
-| `procalive_unix.go` / `procalive_windows.go` | プロセスの生死確認(OS別実装) |
+| `main.go` | Entry point: ssh invocation, output formatting, signal handling |
+| `style.go` | ANSI coloring (`NO_COLOR` and non-TTY detection) |
+| `spinner.go` | Spinner while connecting |
+| `state.go` | Local state files for `dela list` / `stop` (`~/.dela/state/`) |
+| `project.go` | Reading and writing `.delaconfig`, issuing and releasing IDs on the server, `dela renew` / `info`, handling the ssh password prompt (SSH_ASKPASS) |
+| `proxy.go`, `inspect.html` | Local reverse proxy for `--auth` and `--inspect`, request recording, viewer page |
+| `cli.go` | Argument parsing shared by `dela <port>`, `dela tcp` and `dela service install` |
+| `metrics.go` | `--metrics-port`: Prometheus `/metrics` on 127.0.0.1 |
+| `service.go` | `dela service`: systemd / launchd / Task Scheduler definitions |
+| `update.go` | `dela update`: download, checksum check, self-replace |
+| `commands.go` | `list`, `stop`, `version` |
+| `procalive_unix.go`, `procalive_windows.go` | Process liveness check per OS |
+
+`server/registry.py` is a small HTTP service that issues IDs (Python standard library and SQLite). It uses sish's `--authentication-password-request-url` and `--append-user-to-subdomain`: the username is the ID, the password is the token, and the public host name becomes `<name>-<ID>.<domain>`. Tokens are stored as SHA-256. `POST /v1/tcp` hands out one stable public TCP port per project ID and name (default range 20000-29999, 5 names per ID). Server-side settings for TCP and load balancing are in [docs/server.md](docs/server.md).
+
+> [!NOTE]
+> Unverified: dela was not run against the live server, and the pinned host-key fingerprint and the 90-day ID expiry are taken from the existing README and code, not retested. The TCP forwarding, `--replica` load balancing, the new `/v1/tcp` registry route and the sish settings in `docs/server.md` are covered by unit tests and written from sish's documentation only; they were not tried against a running sish or the production server. `dela service` was tested by unit tests of the generated unit, plist and task, not by installing it on macOS or Windows. `dela update` was tested against a local fake release server, not GitHub.
+
+## License
+
+[MIT](LICENSE)
