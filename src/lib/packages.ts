@@ -27,5 +27,7 @@ export async function getDoc(slug: string): Promise<string> {
   }
   return md
     .replace(/(!\[[^\]]*\]\()(?!https?:|#|\/\/)\.?\/?([^)]+\))/g, `$1${RAW}/${slug}/main/$2`)
-    .replace(/(?<!!)(\[[^\]]*\]\()(?!https?:|#|mailto:|\/\/)\.?\/?([^)]+\))/g, `$1${BLOB}/${slug}/blob/main/$2`);
+    .replace(/(?<!!)(\[[^\]]*\]\()(?!https?:|#|mailto:|\/\/)\.?\/?([^)]+\))/g, `$1${BLOB}/${slug}/blob/main/$2`)
+    .replace(/(<(?:img|source)\b[^>]*?\s(?:src|srcset)=")(?!https?:|#|\/\/|data:)\.?\/?([^"]+")/gi, `$1${RAW}/${slug}/main/$2`)
+    .replace(/(<a\b[^>]*?\shref=")(?!https?:|#|mailto:|\/\/)\.?\/?([^"]+")/gi, `$1${BLOB}/${slug}/blob/main/$2`);
 }
