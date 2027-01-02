@@ -128,7 +128,7 @@
     @apply font-sans;
   }
 }
-.prose-doc { line-height: 1.75; }
+.prose-doc { line-height: 1.75; overflow-wrap: break-word; }
 .prose-doc h1 { font-size: 1.875rem; font-weight: 500; margin: 1.5rem 0 1rem; }
 .prose-doc h2 { font-size: 1.375rem; font-weight: 500; margin: 2rem 0 .75rem; }
 .prose-doc h3 { font-size: 1.125rem; font-weight: 500; margin: 1.5rem 0 .5rem; }
