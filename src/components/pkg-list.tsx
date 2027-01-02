@@ -17,9 +17,9 @@ export function PkgList({ items }: { items: Pkg[] }) {
       <Input placeholder="パッケージを検索" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="grid gap-4 sm:grid-cols-2">
         {f.map((p, i) => (
-          <motion.div key={p.slug} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+          <motion.div key={p.slug} className="flex flex-col" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", duration: 0.4, bounce: 0, delay: i * 0.03 }}>
-            <Link href={`/${p.slug}/`}>
+            <Link href={`/${p.slug}/`} className="block flex-1 rounded-xl">
               <Card className="h-full transition-colors hover:bg-muted/50">
                 <CardHeader>
                   <CardTitle>{p.slug}</CardTitle>
