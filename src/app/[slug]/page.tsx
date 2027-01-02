@@ -26,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const p = getPackage(slug);
   if (!p) notFound();
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-6 py-12">
+    <main className="mx-auto w-full max-w-3xl space-y-6 px-6 py-12">
       <Link href="/" className="text-sm text-muted-foreground hover:underline">← 一覧</Link>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">{p.name}</Badge>
